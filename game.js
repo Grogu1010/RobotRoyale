@@ -1,5 +1,5 @@
 'use strict';
-const specs={Walker:{cost:5,hp:340,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:95,interval:2,range:7,speed:0},Blocker:{cost:3,hp:670,damage:0,interval:Infinity,range:0,speed:0},Marker:{cost:3,hp:295,damage:0,speed:0,range:0,interval:.01},'Mini Walker':{cost:3,hp:100,damage:30,interval:.75,range:1,speed:1},'Tele-zoom':{cost:6,hp:120,damage:0,interval:Infinity,range:0,speed:2}};
+const specs={Walker:{cost:5,hp:340,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:95,interval:2,range:7,speed:0},Blocker:{cost:2,hp:670,damage:0,interval:Infinity,range:0,speed:0},Marker:{cost:3,hp:295,damage:0,speed:0,range:0,interval:.01},'Mini Walker':{cost:3,hp:100,damage:30,interval:.75,range:1,speed:.75},'Tele-zoom':{cost:7,hp:70,damage:0,interval:Infinity,range:0,speed:1.25}};
 const $=id=>document.getElementById(id);
 function art(type,team){const b=team===0,c=b?'#2563eb':'#dc2626',l=b?'#60a5fa':'#f87171',p=b?'#93c5fd':'#fca5a5',d=b?'#1e3a8a':'#7f1d1d';let s='';
 if(type==='Walker')s='<rect x="31" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="55" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="26" y="37" width="48" height="35" rx="7" fill="'+c+'"/><rect x="17" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="74" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="30" y="12" width="40" height="27" rx="7" fill="'+l+'"/><rect x="35" y="18" width="30" height="12" rx="4" fill="#0f172a"/><circle cx="43" cy="24" r="3" fill="white"/><circle cx="57" cy="24" r="3" fill="white"/><circle cx="50" cy="53" r="7" fill="'+p+'"/>';
@@ -21,56 +21,66 @@ if(type==='Marker'){
 }
 el.innerHTML=art(type,team)+'<div class="hp"><i></i></div>';$('units').append(el);units.push({team,type,row,x,hp:specs[type].hp,cool:0,firing:0,flash:0,ageTicks:0,el});return true;}
 for(let r=0;r<5;r++)for(let c=0;c<12;c++){const b=document.createElement('button');b.className='tile'+(c>=6?' enemy':'');b.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1));b.disabled=c>=6;b.onclick=()=>{if(winner!==null)return;if(!deploy(0,selected,r,c))$('status').textContent='Cannot deploy here: check screws and occupied tiles.';else $('status').textContent=selected+' deployed.';render();};$('tiles').append(b);}
-for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (type==='Marker'?'100 DPS · 15s lifespan':type==='Tele-zoom'?'500 wall damage · teleport':s.damage?s.damage+' damage / '+s.interval+'s':'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
+for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (type==='Marker'?'100 DPS · 15s lifespan':type==='Tele-zoom'?'450 direct wall damage · teleport':s.damage?s.damage+' damage / '+s.interval+'s':'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
 document.addEventListener('keydown',e=>{const t=Object.keys(specs)[Number(e.key)-1];if(t){selected=t;render();}});$('restart').onclick=reset;
 // Resolve a Walker on a tile boundary toward the wall it is attacking.
 function column(u){
  return u.team===0?Math.min(11,Math.floor(u.x+1e-8)):Math.max(0,Math.ceil(u.x-1e-8)-1);
 }
 function ai(){
- if(screws[1]<3)return;
+ if(screws[1]<2)return;
  const enemies=units.filter(u=>u.team===0&&u.hp>0),friends=units.filter(u=>u.team===1&&u.hp>0);
- let best=null;
+ let best=null,urgent=null;
  for(let row=0;row<5;row++){
  const foes=enemies.filter(u=>u.row===row),allies=friends.filter(u=>u.row===row);
- const walkers=foes.filter(u=>specs[u.type].speed),rangers=foes.filter(u=>u.type==='Ranger');
- const danger=walkers.reduce((n,u)=>n+(u.x/12)*12+u.hp/specs.Walker.hp,0);
+ const mobile=foes.filter(u=>specs[u.type].speed),tele=foes.filter(u=>u.type==='Tele-zoom');
+ const threat=mobile.reduce((n,u)=>n+Math.max(0,u.x-5)*1.4+u.hp/150,0);
  const support=allies.filter(u=>u.type==='Ranger').length;
+ const front=allies.filter(u=>u.type==='Walker'||u.type==='Blocker');
  for(const [type,s] of Object.entries(specs))for(let col=6;col<12;col++){
- if((type!=='Marker'&&screws[1]<s.cost)||units.some(u=>u.hp>0&&u.row===row&&Math.abs(u.x-col-.5)<.65))continue;
- const x=col+.5,reachable=foes.filter(u=>u.x<=x&&x-u.x<=specs.Ranger.range);
- let score=0;
+ const x=col+.5;
+ if(friends.some(u=>u.row===row&&Math.abs(u.x-x)<.65))continue;
+ const reachable=foes.filter(u=>u.x<=x&&x-u.x<=7);
+ const count=friends.filter(u=>u.type===type).length,local=allies.filter(u=>u.type===type).length;
+ let score=-Infinity,defence=false;
  if(type==='Marker'){
  const victims=enemies.filter(u=>u.row!==row&&column(u)===col);
- if(!victims.length||friends.some(u=>u.type==='Marker'&&column(u)===col))continue;
- score=10*victims.length+(col>=10?15:0)-foes.length*4;
- if(allies.some(u=>u.type==='Blocker'&&u.x<x))score+=4;
+ const incoming=enemies.filter(u=>u.type==='Tele-zoom'&&u.ageTicks<350&&u.row!==row&&col===10);
+ if(!victims.length&&!incoming.length)continue;
+ if(friends.some(u=>u.type==='Marker'&&column(u)===col))continue;
+ score=8*victims.length+10*incoming.length+victims.reduce((n,u)=>n+Math.max(0,u.x-7),0)-foes.length*2;
+ defence=col>=9||incoming.length>0;
+ }else if(type==='Blocker'){
+ const ahead=mobile.filter(u=>u.x<=x);
+ const intercept=tele.some(u=>u.ageTicks<350&&col>=10||u.ageTicks>=350&&u.x<=x&&col>=10);
+ const protects=allies.some(u=>(u.type==='Ranger'||u.type==='Marker')&&u.x>x);
+ if(!ahead.length&&!intercept&&!protects)continue;
+ score=2+ahead.reduce((n,u)=>n+Math.max(0,u.x-5)*1.5,0)+(protects?7:0)+(intercept?19:0)-local*9;
+ if(ahead.length)score-=Math.max(0,x-Math.max(...ahead.map(u=>u.x))-1)*1.3;
+ defence=intercept||ahead.some(u=>u.x>=8);
  }else if(type==='Ranger'){
- score=2+reachable.reduce((n,u)=>n+(u.type==='Walker'?5:2),0)+danger*.45-support*5;
- if(!reachable.length)score+=col===6&&walls[0]>0?5:-5;
- if(allies.some(u=>u.x<x&&u.type==='Blocker'))score+=3;
- score-=(col-6)*.5;
+ score=5+reachable.length*3+threat*.6+front.filter(u=>u.x<x).length*5-local*7;
+ if(!reachable.length)score+=col===6&&walls[0]>0?5:-6;
+ score-=(col-6)*.45;
+ defence=reachable.some(u=>u.x>=8);
+ }else if(type==='Walker'){
+ score=12+support*5-foes.length*2-local*5-(col-6)*1.2+(walls[0]===0?8:0);
+ if(front.some(u=>u.type==='Blocker'&&u.x<x))score+=3;
+ }else if(type==='Mini Walker'){
+ score=7+support*2+(foes.length===0?5:0)+(walls[0]===0?15:0)-foes.length*3-local*6-(col-6)*1.3;
  }else if(type==='Tele-zoom'){
- score=foes.some(u=>u.x<=1.5)?-5:18+(walls[0]===0?12:0);score-=(col-6)*.1;
- }else if(type==='Walker'||type==='Mini Walker'){
- score=6+(walls[0]===0?10:0)+support*3-foes.length*2-rangers.length*3;
- score+=allies.some(u=>u.type==='Walker')?-3:2;
- score-=(col-6)*1.3;
- }else{
- score=-3+danger*.5;
- if(allies.some(u=>(u.type==='Ranger'||u.type==='Marker')&&u.x>x))score+=7;
- if(allies.some(u=>u.type==='Blocker'))score-=8;
- if(!walkers.length)score-=5;
+ const guarded=foes.some(u=>u.x<=2.5)||enemies.some(u=>u.type==='Marker'&&u.row!==row&&column(u)<=1);
+ score=(guarded?-8:15)+(walls[0]<=450?7:0)+(walls[0]===0?12:0)-local*8+(col-6)*.2;
  }
- score+=Math.random()*.35;
- if(!best||score>best.score)best={type,row,col,score};
+ score-=count*(type==='Mini Walker'?4:2);
+ score+=Math.random()*.25;
+ const choice={type,row,col,score};
+ if(!best||score>best.score)best=choice;
+ if(defence&&s.cost<=screws[1]&&score>=12&&(!urgent||score>urgent.score))urgent=choice;
  }
  }
- if(best&&best.score>=3){
- if(best.type==='Marker'&&screws[1]<specs.Marker.cost)return;
- if(screws[1]<6&&best.score<8&&!enemies.some(u=>u.x>8))return;
- deploy(1,best.type,best.row,best.col);
- }
+ const choice=urgent||best;
+ if(choice&&choice.score>=3&&screws[1]>=specs[choice.type].cost)deploy(1,choice.type,choice.row,choice.col);
 }
 function tick(dt){
  elapsed+=dt;regen+=dt;while(regen>=3-1e-9){regen-=3;screws=screws.map(n=>Math.min(10,n+1));}
@@ -88,8 +98,8 @@ function tick(dt){
  continue;
  }
  if(u.type==='Tele-zoom'){
- const age=++u.ageTicks;if(age<200)continue;
- const x=age===200?(u.team===0?10.5:1.5):u.x;
+ const age=++u.ageTicks;if(age<350)continue;
+ const x=age===350?(u.team===0?10.5:1.5):u.x;
  const next=x+dir*s.speed*dt,edge=u.team===0?12:0;
  const collision=alive.filter(v=>v.team!==u.team&&v.row===u.row&&v.x>=Math.min(x,next)-.5&&v.x<=Math.max(x,next)+.5).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
  const wallContact=walls[enemy]>0&&Math.abs(edge-next)<=.5;
@@ -97,7 +107,8 @@ function tick(dt){
  const center=collision?collision.x:next;
  const col=column({...u,x:center});
  for(const v of alive)if(v.team!==u.team&&Math.abs(v.row-u.row)<=1&&Math.abs(column(v)-col)<=1)hit(v,30,.2);
- if(wallContact||Math.abs(edge-center)<=1.5)wallDamage[enemy]+=500;
+ if(wallContact&&!collision)wallDamage[enemy]+=450;
+ else if(Math.abs(edge-center)<=1.5)wallDamage[enemy]+=30;
  hit(u,u.hp,.2);
  const fx=document.createElement('div');fx.className='tele-burst';fx.style.left=(center/12*100)+'%';fx.style.top=((u.row+.5)/5*100)+'%';$('units').append(fx);setTimeout(()=>fx.remove(),250);
  }else{u.moving=true;moves.set(u,next);}
