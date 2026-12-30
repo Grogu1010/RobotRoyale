@@ -25,3 +25,5 @@ h1{font-weight:950;font-style:italic;letter-spacing:-.03em}
 @keyframes impact{50%{transform:scale(.86)}}
 @media(max-width:850px){#cards{grid-template-columns:repeat(2,1fr)}.card{display:grid;grid-template-columns:28% 1fr;padding:5px;font-size:12px;gap:4px}.card strong{font-size:14px}#score span{padding:6px}.beam{width:7px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#cards{grid-template-columns:repeat(3,1fr)}.Tele-zoom svg{animation:telehover .45s infinite alternate ease-in-out}.Tele-zoom.walking svg{animation:teleflight .18s infinite alternate ease-in-out}.tele-burst{position:absolute;width:24%;height:58%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff9,#67e8f966,transparent 70%);animation:teleburst .25s ease-out forwards;pointer-events:none}@keyframes telehover{to{transform:translateY(-5%)}}@keyframes teleflight{to{transform:translateY(-4%) rotate(3deg)}}@keyframes teleburst{from{opacity:1;scale:.5}to{opacity:0;scale:1}}@media(max-width:850px){#cards{grid-template-columns:repeat(2,1fr)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
