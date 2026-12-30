@@ -1,18 +1,32 @@
 'use strict';
-const specs={Walker:{cost:4,hp:240,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:75,interval:2,range:6,speed:0},Blocker:{cost:3,hp:300,damage:0,interval:Infinity,range:0,speed:0}};
+const specs={Walker:{cost:4,hp:240,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:75,interval:2,range:6,speed:0},Blocker:{cost:3,hp:380,damage:0,interval:Infinity,range:0,speed:0},Marker:{cost:5,hp:160,damage:0,speed:0,range:0,interval:.01}};
 const $=id=>document.getElementById(id);
 function art(type,team){const b=team===0,c=b?'#2563eb':'#dc2626',l=b?'#60a5fa':'#f87171',p=b?'#93c5fd':'#fca5a5',d=b?'#1e3a8a':'#7f1d1d';let s='';
 if(type==='Walker')s='<rect x="31" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="55" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="26" y="37" width="48" height="35" rx="7" fill="'+c+'"/><rect x="17" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="74" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="30" y="12" width="40" height="27" rx="7" fill="'+l+'"/><rect x="35" y="18" width="30" height="12" rx="4" fill="#0f172a"/><circle cx="43" cy="24" r="3" fill="white"/><circle cx="57" cy="24" r="3" fill="white"/><circle cx="50" cy="53" r="7" fill="'+p+'"/>';
 if(type==='Ranger')s='<rect x="15" y="73" width="60" height="17" rx="7" fill="#475569"/><rect x="27" y="43" width="36" height="34" rx="5" fill="'+c+'"/><rect x="23" y="18" width="39" height="29" rx="7" fill="'+l+'"/><rect x="29" y="25" width="27" height="11" rx="3" fill="#0f172a"/><circle cx="47" cy="30" r="4" fill="'+p+'"/><rect x="51" y="50" width="31" height="13" rx="3" fill="#94a3b8"/><rect x="72" y="47" width="9" height="19" rx="2" fill="#64748b"/><rect x="37" y="10" width="3" height="10" fill="#94a3b8"/>';
 if(type==='Blocker')s='<rect x="22" y="76" width="56" height="14" rx="5" fill="#64748b"/><rect x="26" y="23" width="48" height="57" rx="9" fill="'+c+'"/><rect x="32" y="16" width="36" height="23" rx="5" fill="'+l+'"/><rect x="37" y="21" width="26" height="10" rx="3" fill="#0f172a"/><circle cx="44" cy="26" r="2" fill="white"/><circle cx="56" cy="26" r="2" fill="white"/><path d="M50 40 L76 48 V62 Q76 78 50 88 Q24 78 24 62 V48 Z" fill="'+c+'" stroke="'+p+'" stroke-width="3"/><path d="M50 51 V73 M39 62 H61" stroke="'+d+'" stroke-width="5"/>';
+if(type==='Marker')s=`<path fill="${l}" d="M36 6H64L58 33H42ZM36 94H64L58 67H42Z"/><rect x="15" y="22" width="70" height="56" rx="16" fill="${c}" stroke="${p}" stroke-width="4"/><circle cx="50" cy="50" r="23" fill="#081427"/><circle cx="50" cy="50" r="14" fill="${p}"/><circle cx="50" cy="50" r="7" fill="white"/>`;
 return '<svg viewBox="0 0 100 100" aria-hidden="true"><g '+(team===1&&type==='Ranger'?'transform="translate(100 0) scale(-1 1)"':'')+'>'+s+'</g></svg>';}
 let units,screws,walls,elapsed,regen,aiClock,winner,selected='Walker',last;
-function reset(){units=[];screws=[4,4];walls=[500,500];elapsed=regen=0;aiClock=1;winner=null;last=performance.now();$('units').replaceChildren();$('status').textContent='Select a robot, then choose a blue tile.';render();}
-function deploy(team,type,row,col){if(winner!==null||!specs[type]||row<0||row>=5||col<team*6||col>=team*6+6||screws[team]<specs[type].cost)return false;const x=col+.5;if(units.some(u=>u.hp>0&&u.team===team&&u.row===row&&Math.abs(u.x-x)<.65))return false;screws[team]-=specs[type].cost;const el=document.createElement('div');el.className='unit';el.innerHTML=art(type,team)+'<div class="hp"><i></i></div>';$('units').append(el);units.push({team,type,row,x,hp:specs[type].hp,cool:0,flash:0,el});return true;}
-for(let r=0;r<5;r++)for(let c=0;c<12;c++){const b=document.createElement('button');b.className='tile'+(c>=6?' enemy':'');b.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1));b.disabled=c>=6;b.onclick=()=>{if(!deploy(0,selected,r,c))$('status').textContent='Cannot deploy here: check screws and occupied tiles.';else $('status').textContent=selected+' deployed.';render();};$('tiles').append(b);}
-for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (s.damage?s.damage+' damage / '+s.interval+'s':'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
+function reset(){pending=0;units=[];screws=[4,4];walls=[500,500];elapsed=regen=0;aiClock=1;winner=null;last=performance.now();$('units').replaceChildren();$('status').textContent='Select a robot, then choose a blue tile.';render();}
+function deploy(team,type,row,col){if(winner!==null||!specs[type]||row<0||row>=5||col<team*6||col>=team*6+6||screws[team]<specs[type].cost)return false;const x=col+.5;if(units.some(u=>u.hp>0&&u.team===team&&u.row===row&&Math.abs(u.x-x)<.65))return false;screws[team]-=specs[type].cost;const el=document.createElement('div');el.className='unit '+type;
+if(type==='Marker'){
+ const beam=document.createElement('div');
+ beam.className='beam';
+ beam.style.cssText='left:'+x/12*100+'%;--gap:'+row*20+'%;--light:'+(team?'#ff637a':'#54e6ff');
+ $('units').prepend(beam);
+ el.beam=beam;
+}
+el.innerHTML=art(type,team)+'<div class="hp"><i></i></div>';$('units').append(el);units.push({team,type,row,x,hp:specs[type].hp,cool:0,firing:0,flash:0,el});return true;}
+for(let r=0;r<5;r++)for(let c=0;c<12;c++){const b=document.createElement('button');b.className='tile'+(c>=6?' enemy':'');b.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1));b.disabled=c>=6;b.onclick=()=>{if(winner!==null)return;if(!deploy(0,selected,r,c))$('status').textContent='Cannot deploy here: check screws and occupied tiles.';else $('status').textContent=selected+' deployed.';render();};$('tiles').append(b);}
+for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (type==='Marker'?'100 DPS · column':s.damage?s.damage+' damage / '+s.interval+'s':'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
 document.addEventListener('keydown',e=>{const t=Object.keys(specs)[Number(e.key)-1];if(t){selected=t;render();}});$('restart').onclick=reset;
+// Resolve a Walker on a tile boundary toward the wall it is attacking.
+function column(u){
+ return u.team===0?Math.min(11,Math.floor(u.x+1e-8)):Math.max(0,Math.ceil(u.x-1e-8)-1);
+}
 function ai(){
+ if(screws[1]<3)return;
  const enemies=units.filter(u=>u.team===0&&u.hp>0),friends=units.filter(u=>u.team===1&&u.hp>0);
  let best=null;
  for(let row=0;row<5;row++){
@@ -21,10 +35,15 @@ function ai(){
  const danger=walkers.reduce((n,u)=>n+(u.x/12)*12+u.hp/240,0);
  const support=allies.filter(u=>u.type==='Ranger').length;
  for(const [type,s] of Object.entries(specs))for(let col=6;col<12;col++){
- if(screws[1]<s.cost||units.some(u=>u.hp>0&&u.row===row&&Math.abs(u.x-col-.5)<.65))continue;
+ if((type!=='Marker'&&screws[1]<s.cost)||units.some(u=>u.hp>0&&u.row===row&&Math.abs(u.x-col-.5)<.65))continue;
  const x=col+.5,reachable=foes.filter(u=>u.x<=x&&x-u.x<=6);
  let score=0;
- if(type==='Ranger'){
+ if(type==='Marker'){
+ const victims=enemies.filter(u=>u.row!==row&&column(u)===col);
+ if(!victims.length||friends.some(u=>u.type==='Marker'&&column(u)===col))continue;
+ score=10*victims.length+(col>=10?15:0)-foes.length*4;
+ if(allies.some(u=>u.type==='Blocker'&&u.x<x))score+=4;
+ }else if(type==='Ranger'){
  score=2+reachable.reduce((n,u)=>n+(u.type==='Walker'?5:2),0)+danger*.45-support*5;
  if(!reachable.length)score-=5;
  if(allies.some(u=>u.x<x&&u.type==='Blocker'))score+=3;
@@ -35,7 +54,7 @@ function ai(){
  score-=(col-6)*1.3;
  }else{
  score=-3+danger*.5;
- if(allies.some(u=>u.type==='Ranger'&&u.x>x))score+=7;
+ if(allies.some(u=>(u.type==='Ranger'||u.type==='Marker')&&u.x>x))score+=7;
  if(allies.some(u=>u.type==='Blocker'))score-=8;
  if(!walkers.length)score-=5;
  }
@@ -44,10 +63,31 @@ function ai(){
  }
  }
  if(best&&best.score>=3){
+ if(best.type==='Marker'&&screws[1]<5)return;
  if(screws[1]===3&&best.type==='Ranger'&&best.score<7)return;
  deploy(1,best.type,best.row,best.col);
  }
 }
-function tick(dt){elapsed+=dt;regen+=dt;while(regen>=2){regen-=2;screws=screws.map(n=>Math.min(10,n+1));}aiClock-=dt;if(aiClock<=0){ai();aiClock=.55+Math.random()*.25;}for(const u of units){if(u.hp<=0)continue;const s=specs[u.type],dir=u.team===0?1:-1,enemy=1-u.team;u.cool=Math.max(0,u.cool-dt);u.flash=Math.max(0,u.flash-dt);const target=units.filter(v=>v.hp>0&&v.team!==u.team&&v.row===u.row&&(v.x-u.x)*dir>=-0.001).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];const dist=target?Math.abs(target.x-u.x):Infinity;const edge=u.team===0?12:0,wallDist=Math.abs(edge-u.x);if(s.damage&&((target&&dist<=s.range)||(!target&&walls[enemy]>0&&wallDist<=s.range))){if(u.cool===0){if(target){target.hp-=s.damage;target.flash=.15;}else walls[enemy]=Math.max(0,walls[enemy]-s.damage);u.cool=s.interval;}continue;}if(s.speed){const stop=target?Math.max(0,dist-s.range):walls[enemy]>0?Math.max(0,wallDist-s.range):Infinity;u.x+=dir*Math.min(s.speed*dt,stop);if(walls[enemy]===0&&(u.x>=12||u.x<=0)){winner=u.team;$('status').textContent=winner===0?'VICTORY! Your Walker crossed the wall.':'DEFEAT! The AI crossed your wall.';break;}}}units=units.filter(u=>{if(u.hp>0)return true;u.el.remove();return false;});}
-function render(){$('score').innerHTML='<span class="blueText">YOU · 🔩 '+screws[0]+'/10 · WALL '+walls[0]+'/500</span><span class="redText">AI · 🔩 '+screws[1]+'/10 · WALL '+walls[1]+'/500</span>';document.querySelector('.wall.blue').classList.toggle('broken',walls[0]===0);document.querySelector('.wall.red').classList.toggle('broken',walls[1]===0);for(const u of units){u.el.style.left=(u.x/12*100)+'%';u.el.style.top=((u.row+.5)/5*100)+'%';u.el.querySelector('i').style.width=(Math.max(0,u.hp)/specs[u.type].hp*100)+'%';u.el.classList.toggle('hit',u.flash>0);}for(const b of $('cards').children){b.classList.toggle('selected',b.dataset.type===selected);b.classList.toggle('unaffordable',screws[0]<specs[b.dataset.type].cost);}}
-function frame(now){const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;if(winner===null){tick(dt);render();}requestAnimationFrame(frame);}reset();requestAnimationFrame(frame);
+function tick(dt){elapsed+=dt;regen+=dt;while(regen>=3-1e-9){regen-=3;screws=screws.map(n=>Math.min(10,n+1));}aiClock-=dt;if(aiClock<=0){ai();aiClock=.55+Math.random()*.25;}for(const u of units){if(u.hp<=0)continue;const s=specs[u.type],dir=u.team===0?1:-1,enemy=1-u.team;u.moving=false;
+ u.firing=Math.max(0,u.firing-dt);
+ u.cool=u.cool<=dt+1e-9?0:u.cool-dt;
+ if(u.type==='Marker'){
+   u.flash=Math.max(0,u.flash-dt);
+   for(const v of units){
+     if(v.hp>0&&v.team!==u.team&&v.row!==u.row&&column(v)===column(u)){
+       v.hp--;v.flash=.04;
+     }
+   }
+   continue;
+ }
+ u.flash=Math.max(0,u.flash-dt);const target=units.filter(v=>v.hp>0&&v.team!==u.team&&v.row===u.row&&(v.x-u.x)*dir>=-0.001).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];const dist=target?Math.abs(target.x-u.x):Infinity;const edge=u.team===0?12:0,wallDist=Math.abs(edge-u.x);if(s.damage&&((target&&dist<=s.range)||(!target&&walls[enemy]>0&&wallDist<=s.range))){if(u.cool===0){if(target){target.hp-=s.damage;target.flash=.15;}else walls[enemy]=Math.max(0,walls[enemy]-s.damage);u.firing=.18;u.cool=s.interval;}continue;}if(s.speed){const stop=target?Math.max(0,dist-s.range):walls[enemy]>0?Math.max(0,wallDist-s.range):Infinity;u.moving=stop>0;u.x+=dir*Math.min(s.speed*dt,stop);if(walls[enemy]===0&&(u.x>=12||u.x<=0)){winner=u.team;$('status').textContent=winner===0?'VICTORY! Your Walker crossed the wall.':'DEFEAT! The AI crossed your wall.';break;}}}units=units.filter(u=>{if(u.hp>0)return true;u.el.beam?.remove();u.el.remove();return false;});}
+function render(){
+ $('arena').style.setProperty('--charge',(screws[0]===10?100:regen/3*100)+'%');
+ const score='<span class="blueText">YOU · 🔩 '+screws[0]+'/10 · WALL '+walls[0]+'/500</span><span class="redText">AI · 🔩 '+screws[1]+'/10 · WALL '+walls[1]+'/500</span>';if($('score').innerHTML!==score)$('score').innerHTML=score;
+ document.querySelector('.wall.blue').classList.toggle('broken',walls[0]===0);document.querySelector('.wall.red').classList.toggle('broken',walls[1]===0);for(const u of units){u.el.style.left=(u.x/12*100)+'%';u.el.style.top=((u.row+.5)/5*100)+'%';u.el.querySelector('i').style.width=(Math.max(0,u.hp)/specs[u.type].hp*100)+'%';u.el.classList.toggle('walking',u.moving===true);
+ u.el.classList.toggle('firing',u.firing>0);
+ u.el.classList.toggle('hit',u.flash>0);}for(const b of $('cards').children){b.classList.toggle('selected',b.dataset.type===selected);b.classList.toggle('unaffordable',screws[0]<specs[b.dataset.type].cost);}}
+let pending=0;
+function frame(now){const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;if(winner===null){pending+=dt;
+ while(pending>=.01-1e-9&&winner===null){tick(.01);pending-=.01;}
+ render();}requestAnimationFrame(frame);}reset();requestAnimationFrame(frame);
