@@ -1,5 +1,5 @@
 'use strict';
-const specs={Walker:{cost:4,hp:240,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:75,interval:2,range:6,speed:0},Blocker:{cost:3,hp:380,damage:0,interval:Infinity,range:0,speed:0},Marker:{cost:5,hp:160,damage:0,speed:0,range:0,interval:.01}};
+const specs={Walker:{cost:4,hp:380,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:75,interval:2,range:5,speed:0},Blocker:{cost:3,hp:650,damage:0,interval:Infinity,range:0,speed:0},Marker:{cost:4,hp:200,damage:0,speed:0,range:0,interval:.01}};
 const $=id=>document.getElementById(id);
 function art(type,team){const b=team===0,c=b?'#2563eb':'#dc2626',l=b?'#60a5fa':'#f87171',p=b?'#93c5fd':'#fca5a5',d=b?'#1e3a8a':'#7f1d1d';let s='';
 if(type==='Walker')s='<rect x="31" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="55" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="26" y="37" width="48" height="35" rx="7" fill="'+c+'"/><rect x="17" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="74" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="30" y="12" width="40" height="27" rx="7" fill="'+l+'"/><rect x="35" y="18" width="30" height="12" rx="4" fill="#0f172a"/><circle cx="43" cy="24" r="3" fill="white"/><circle cx="57" cy="24" r="3" fill="white"/><circle cx="50" cy="53" r="7" fill="'+p+'"/>';
@@ -17,9 +17,9 @@ if(type==='Marker'){
  $('units').prepend(beam);
  el.beam=beam;
 }
-el.innerHTML=art(type,team)+'<div class="hp"><i></i></div>';$('units').append(el);units.push({team,type,row,x,hp:specs[type].hp,cool:0,firing:0,flash:0,el});return true;}
+el.innerHTML=art(type,team)+'<div class="hp"><i></i></div>';$('units').append(el);units.push({team,type,row,x,hp:specs[type].hp,cool:0,firing:0,flash:0,ageTicks:0,el});return true;}
 for(let r=0;r<5;r++)for(let c=0;c<12;c++){const b=document.createElement('button');b.className='tile'+(c>=6?' enemy':'');b.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1));b.disabled=c>=6;b.onclick=()=>{if(winner!==null)return;if(!deploy(0,selected,r,c))$('status').textContent='Cannot deploy here: check screws and occupied tiles.';else $('status').textContent=selected+' deployed.';render();};$('tiles').append(b);}
-for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (type==='Marker'?'100 DPS · column':s.damage?s.damage+' damage / '+s.interval+'s':'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
+for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (type==='Marker'?'100 DPS · 20s lifespan':s.damage?s.damage+' damage / '+s.interval+'s':'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
 document.addEventListener('keydown',e=>{const t=Object.keys(specs)[Number(e.key)-1];if(t){selected=t;render();}});$('restart').onclick=reset;
 // Resolve a Walker on a tile boundary toward the wall it is attacking.
 function column(u){
@@ -32,11 +32,11 @@ function ai(){
  for(let row=0;row<5;row++){
  const foes=enemies.filter(u=>u.row===row),allies=friends.filter(u=>u.row===row);
  const walkers=foes.filter(u=>u.type==='Walker'),rangers=foes.filter(u=>u.type==='Ranger');
- const danger=walkers.reduce((n,u)=>n+(u.x/12)*12+u.hp/240,0);
+ const danger=walkers.reduce((n,u)=>n+(u.x/12)*12+u.hp/specs.Walker.hp,0);
  const support=allies.filter(u=>u.type==='Ranger').length;
  for(const [type,s] of Object.entries(specs))for(let col=6;col<12;col++){
  if((type!=='Marker'&&screws[1]<s.cost)||units.some(u=>u.hp>0&&u.row===row&&Math.abs(u.x-col-.5)<.65))continue;
- const x=col+.5,reachable=foes.filter(u=>u.x<=x&&x-u.x<=6);
+ const x=col+.5,reachable=foes.filter(u=>u.x<=x&&x-u.x<=specs.Ranger.range);
  let score=0;
  if(type==='Marker'){
  const victims=enemies.filter(u=>u.row!==row&&column(u)===col);
@@ -63,7 +63,7 @@ function ai(){
  }
  }
  if(best&&best.score>=3){
- if(best.type==='Marker'&&screws[1]<5)return;
+ if(best.type==='Marker'&&screws[1]<specs.Marker.cost)return;
  if(screws[1]===3&&best.type==='Ranger'&&best.score<7)return;
  deploy(1,best.type,best.row,best.col);
  }
@@ -78,6 +78,7 @@ function tick(dt){elapsed+=dt;regen+=dt;while(regen>=3-1e-9){regen-=3;screws=scr
        v.hp--;v.flash=.04;
      }
    }
+   if(++u.ageTicks%10===0)u.hp--;
    continue;
  }
  u.flash=Math.max(0,u.flash-dt);const target=units.filter(v=>v.hp>0&&v.team!==u.team&&v.row===u.row&&(v.x-u.x)*dir>=-0.001).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];const dist=target?Math.abs(target.x-u.x):Infinity;const edge=u.team===0?12:0,wallDist=Math.abs(edge-u.x);if(s.damage&&((target&&dist<=s.range)||(!target&&walls[enemy]>0&&wallDist<=s.range))){if(u.cool===0){if(target){target.hp-=s.damage;target.flash=.15;}else walls[enemy]=Math.max(0,walls[enemy]-s.damage);u.firing=.18;u.cool=s.interval;}continue;}if(s.speed){const stop=target?Math.max(0,dist-s.range):walls[enemy]>0?Math.max(0,wallDist-s.range):Infinity;u.moving=stop>0;u.x+=dir*Math.min(s.speed*dt,stop);if(walls[enemy]===0&&(u.x>=12||u.x<=0)){winner=u.team;$('status').textContent=winner===0?'VICTORY! Your Walker crossed the wall.':'DEFEAT! The AI crossed your wall.';break;}}}units=units.filter(u=>{if(u.hp>0)return true;u.el.beam?.remove();u.el.remove();return false;});}
