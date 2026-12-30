@@ -27,3 +27,40 @@ h1{font-weight:950;font-style:italic;letter-spacing:-.03em}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 #cards{grid-template-columns:repeat(3,1fr)}.Tele-zoom svg{animation:telehover .45s infinite alternate ease-in-out}.Tele-zoom.walking svg{animation:teleflight .18s infinite alternate ease-in-out}.tele-burst{position:absolute;width:24%;height:58%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff9,#67e8f966,transparent 70%);animation:teleburst .25s ease-out forwards;pointer-events:none}@keyframes telehover{to{transform:translateY(-5%)}}@keyframes teleflight{to{transform:translateY(-4%) rotate(3deg)}}@keyframes teleburst{from{opacity:1;scale:.5}to{opacity:0;scale:1}}@media(max-width:850px){#cards{grid-template-columns:repeat(2,1fr)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Upgrade bay */
+body{background:radial-gradient(ellipse at 15% 10%,#142e57,transparent 56%),radial-gradient(ellipse at 95% 60%,#311942,transparent 60%),#070d19}
+header{border-bottom:1px solid #ffffff1a;margin-bottom:20px}
+header small,#selector small{font:700 12px monospace;letter-spacing:.15em;color:#98cfff}
+#selector{text-align:center;padding:4vh 0}
+#selector>small,#selector button small,.card em{color:#d4afff}
+h2{font-size:clamp(28px,5vw,52px);letter-spacing:-.045em;margin:8px 0}
+#selector p{color:#b8c9e2;margin:8px 0 28px}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:820px;margin:0 auto 24px}
+.options button{display:flex;align-items:center;flex-direction:column;padding:24px;gap:12px;border-radius:20px;border-color:#605487;background:radial-gradient(circle at 50% 20%,#6539ac66,transparent 48%),linear-gradient(150deg,#192844,#0e1427);transition:.2s}
+.options svg{width:52%;max-width:176px;filter:drop-shadow(0 10px 14px #020516aa);animation:telehover 1.5s infinite alternate}
+.options strong{font-size:clamp(18px,3vw,28px);letter-spacing:-.04em}
+.options span{line-height:1.5;color:#bed0e9;font-size:15px;margin-bottom:10px}
+.options b{margin-top:auto;background:#bda1ff;color:#170d32;padding:12px;width:100%;border-radius:9px}
+.options button:is(:hover,:focus-visible){border-color:#ddbaff;transform:translateY(-5px);box-shadow:0 0 32px #a770ff38}
+#arena{border-radius:8px;box-shadow:0 0 0 6px #060e1e,0 18px 30px #0006}
+.tile{background:linear-gradient(155deg,#ffffff0d,transparent 70%),#236ebb22;box-shadow:inset 0 2px #ffffff15,inset 0 -4px #0002}
+.tile.enemy{background:linear-gradient(155deg,#ffffff0d,transparent 70%),#bf344522}
+.tile:nth-child(12n+6){border-right:2px dashed #dfebff77}
+.wall.blue,.wall.red{background:linear-gradient(to top,currentColor var(--life),#323848 var(--life));box-shadow:0 0 12px currentColor;border-radius:6px}
+.wall.blue{color:#63cbff}.wall.red{color:#ff647f}
+#cards{grid-template-columns:repeat(4,1fr)}
+.card{grid-template-columns:27% 1fr}
+.card em{display:block;font:700 12px monospace}
+.card.ready{border-color:#d5aaff;box-shadow:0 0 18px #b25fff75}
+.enhanced svg{filter:drop-shadow(0 0 4px #c385ff)}
+.enhanced .hp i{background:#d79aff}
+.reverse .gun{transform:translateX(100px) scaleX(-1)}
+.cooling .gun{opacity:.45}
+.Healer svg{animation:telehover .7s infinite alternate}
+.Healer.firing:after,.healed:after{content:"+";position:absolute;top:0;color:#73ffcd;font:bold 24px monospace;text-shadow:0 0 8px #02ffa9;animation:heal .35s forwards}
+.hacked{animation:hack .15s steps(2) 3}
+@keyframes heal{to{translate:0 -80%;opacity:0}}
+@keyframes hack{50%{translate:5px;filter:hue-rotate(110deg) brightness(2)}}
+@media(max-width:900px){#cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.options{gap:8px}.options button{padding:10px;gap:8px}.options span,.options b{font-size:13px}.options svg{width:80%}#selector small{font-size:10px;letter-spacing:.05em}#selector{padding:8px 0}header{font-size:13px}#cards{gap:6px}.card small{font-size:11px}}
