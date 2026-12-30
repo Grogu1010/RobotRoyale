@@ -1,5 +1,5 @@
 'use strict';
-const specs={Walker:{cost:5,hp:340,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:95,interval:2,range:7,speed:0},Blocker:{cost:2,hp:670,damage:0,interval:Infinity,range:0,speed:0},Marker:{cost:3,hp:295,damage:0,speed:0,range:0,interval:.01},'Mini Walker':{cost:3,hp:100,damage:30,interval:.75,range:1,speed:.75},'Tele-zoom':{cost:7,hp:70,damage:0,interval:Infinity,range:0,speed:1.25}};
+const specs={Walker:{cost:5,hp:340,damage:80,interval:1.5,range:1,speed:.5},Ranger:{cost:3,hp:160,damage:95,wallMultiplier:.5,interval:2,range:7,speed:0},Blocker:{cost:2,hp:670,damage:0,interval:Infinity,range:0,speed:0},Marker:{cost:3,hp:295,damage:0,speed:0,range:0,interval:.01},'Mini Walker':{cost:3,hp:100,damage:30,interval:.75,range:1,speed:.75},'Tele-zoom':{cost:7,hp:70,damage:0,interval:Infinity,range:0,speed:1.25}};
 const $=id=>document.getElementById(id);
 function art(type,team){const b=team===0,c=b?'#2563eb':'#dc2626',l=b?'#60a5fa':'#f87171',p=b?'#93c5fd':'#fca5a5',d=b?'#1e3a8a':'#7f1d1d';let s='';
 if(type==='Walker')s='<rect x="31" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="55" y="68" width="14" height="23" rx="4" fill="#64748b"/><rect x="26" y="37" width="48" height="35" rx="7" fill="'+c+'"/><rect x="17" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="74" y="40" width="10" height="29" rx="4" fill="#94a3b8"/><rect x="30" y="12" width="40" height="27" rx="7" fill="'+l+'"/><rect x="35" y="18" width="30" height="12" rx="4" fill="#0f172a"/><circle cx="43" cy="24" r="3" fill="white"/><circle cx="57" cy="24" r="3" fill="white"/><circle cx="50" cy="53" r="7" fill="'+p+'"/>';
@@ -21,7 +21,7 @@ if(type==='Marker'){
 }
 el.innerHTML=art(type,team)+'<div class="hp"><i></i></div>';$('units').append(el);units.push({team,type,row,x,hp:specs[type].hp,cool:0,firing:0,flash:0,ageTicks:0,el});return true;}
 for(let r=0;r<5;r++)for(let c=0;c<12;c++){const b=document.createElement('button');b.className='tile'+(c>=6?' enemy':'');b.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1));b.disabled=c>=6;b.onclick=()=>{if(winner!==null)return;if(!deploy(0,selected,r,c))$('status').textContent='Cannot deploy here: check screws and occupied tiles.';else $('status').textContent=selected+' deployed.';render();};$('tiles').append(b);}
-for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (type==='Marker'?'100 DPS · 15s lifespan':type==='Tele-zoom'?'450 direct wall damage · teleport':s.damage?s.damage+' damage / '+s.interval+'s':'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
+for(const [type,s] of Object.entries(specs)){const b=document.createElement('button');b.className='card';b.dataset.type=type;b.innerHTML=art(type,0)+'<span><strong>'+type+'</strong>🔩 '+s.cost+' · '+s.hp+' HP<small>'+ (type==='Marker'?'100 DPS · 15s lifespan':type==='Tele-zoom'?'450 direct wall damage · teleport':s.damage?s.damage+' damage / '+s.interval+'s'+(type==='Ranger'?' · 0.5× wall damage':''):'Defensive')+'</small></span>';b.onclick=()=>{selected=type;render();};$('cards').append(b);}
 document.addEventListener('keydown',e=>{const t=Object.keys(specs)[Number(e.key)-1];if(t){selected=t;render();}});$('restart').onclick=reset;
 // Resolve a Walker on a tile boundary toward the wall it is attacking.
 function column(u){
@@ -118,7 +118,7 @@ function tick(dt){
  const dist=target?Math.abs(target.x-u.x):Infinity,edge=u.team===0?12:0,wallDist=Math.abs(edge-u.x);
  const wallReach=s.speed?.5:s.range;
  if(s.damage&&((target&&dist<=s.range+1e-8)||(!target&&walls[enemy]>0&&wallDist<=wallReach+1e-8))){
- if(u.cool===0){if(target)hit(target,s.damage,.15);else wallDamage[enemy]+=s.damage;u.firing=.18;u.cool=s.interval;}continue;
+ if(u.cool===0){if(target)hit(target,s.damage,.15);else wallDamage[enemy]+=s.damage*(s.wallMultiplier??1);u.firing=.18;u.cool=s.interval;}continue;
  }
  if(s.speed){const stop=target?Math.max(0,dist-s.range):walls[enemy]>0?Math.max(0,wallDist-wallReach):Infinity;
  // Opposing moving robots share the closing distance rather than moving through one another.
